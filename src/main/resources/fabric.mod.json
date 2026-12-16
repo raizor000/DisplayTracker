@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "cherryanimrecorder",
+  "version": "${version}",
+  "name": "cherryAnimRecorder",
+  "description": "Cherry Guns Animation Recorder for cherry.pizza server. Works with item displays",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/cherryanimrecorder/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-datagen": [
+      "dev.raizor.cherryanimrecorder.client.CherryanimrecorderDataGenerator"
+    ],
+    "client": [
+      "dev.raizor.cherryanimrecorder.client.CherryanimrecorderClient"
+    ],
+    "main": [
+      "dev.raizor.cherryanimrecorder.Cherryanimrecorder"
+    ]
+  },
+  "mixins": [
+    "cherryanimrecorder.mixins.json",
+    {
+      "config": "cherryanimrecorder.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
