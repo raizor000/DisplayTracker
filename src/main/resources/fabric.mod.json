@@ -8,6 +8,7 @@
   "contact": {},
   "license": "All-Rights-Reserved",
   "icon": "assets/cherryanimrecorder/icon.png",
+  "accessWidener": "cherryanimrecorder.accesswidener",
   "environment": "client",
   "entrypoints": {
     "fabric-datagen": [
