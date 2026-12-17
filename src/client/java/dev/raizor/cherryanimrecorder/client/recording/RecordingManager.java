@@ -343,19 +343,47 @@ public final class RecordingManager {
             sendFeedback(client, "\u00a7c[DisplayRec] Camera position is not available.");
             return;
         }
+        List<String> lines = new ArrayList<>();
+        String header = String.format("Camera: [%.3f, %.3f, %.3f] yaw=%.2f pitch=%.2f",
+                cam.pos.x, cam.pos.y, cam.pos.z, cam.yaw, cam.pitch);
+        lines.add(header);
         sendFeedback(client, String.format("\u00a7a[DisplayRec] Camera: \u00a7f[%.3f, %.3f, %.3f] \u00a7ayaw=\u00a7f%.2f \u00a7apitch=\u00a7f%.2f",
                 cam.pos.x, cam.pos.y, cam.pos.z, cam.yaw, cam.pitch));
         for (DisplayEntity.ItemDisplayEntity e : targets) {
             double rx = cam.pos.x - e.getX();
             double ry = cam.pos.y - e.getY();
             double rz = cam.pos.z - e.getZ();
+            double dist = Math.sqrt(rx * rx + ry * ry + rz * rz);
             String name = e.getCustomName() != null ? e.getCustomName().getString() : "<unnamed>";
             String modelId = getItemModelId(e);
             String modelPart = modelId != null ? " model=" + modelId : "";
+            lines.add(String.format("- %s (%s%s)", e.getUuid(), name, modelPart));
+            lines.add(String.format("  entity_pos=[%.3f, %.3f, %.3f] cam_rel=[%.3f, %.3f, %.3f] dist=%.3f",
+                    e.getX(), e.getY(), e.getZ(), rx, ry, rz, dist));
             sendFeedback(client, String.format("\u00a77- %s (%s%s)", e.getUuid(), name, modelPart));
             sendFeedback(client, String.format("\u00a77  entity_pos=\u00a7f[%.3f, %.3f, %.3f] \u00a77cam_rel=\u00a7f[%.3f, %.3f, %.3f] \u00a77dist=%.3f",
-                    e.getX(), e.getY(), e.getZ(), rx, ry, rz, Math.sqrt(rx * rx + ry * ry + rz * rz)));
+                    e.getX(), e.getY(), e.getZ(), rx, ry, rz, dist));
         }
+        try {
+            Path out = saveCameraLog(lines);
+            sendFeedback(client, "\u00a7a[DisplayRec] Saved camera report: \u00a7f" + out.toAbsolutePath());
+        } catch (Exception ex) {
+            LOGGER.warn("[DisplayRec] Failed to save camera report", ex);
+            sendFeedback(client, "\u00a7c[DisplayRec] Failed to save camera report: " + ex.getMessage());
+        }
+    }
+
+    private static Path saveCameraLog(List<String> lines) throws IOException {
+        String base = "camera-relative-" + TransformUtil.fileTimestamp(Instant.now());
+        Path dir = FabricLoader.getInstance().getGameDir();
+        Path out = dir.resolve(base + ".txt");
+        int i = 1;
+        while (Files.exists(out)) {
+            out = dir.resolve(base + "-" + i + ".txt");
+            i++;
+        }
+        Files.write(out, lines, StandardCharsets.UTF_8);
+        return out;
     }
 
     private static void addTrackAndReport(MinecraftClient client, DisplayEntity.ItemDisplayEntity target) {
