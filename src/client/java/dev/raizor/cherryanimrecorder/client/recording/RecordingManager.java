@@ -612,7 +612,7 @@ public final class RecordingManager {
         try {
             Camera cam = client.gameRenderer.getCamera();
             if (cam != null) {
-                return new CameraSnapshot(cam.getPos(), cam.getYaw(), cam.getPitch());
+                return new CameraSnapshot(cam.getCameraPos(), cam.getYaw(), cam.getPitch());
             }
         } catch (Throwable ignored) {
             // Fall back to player eye position below.
