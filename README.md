@@ -21,6 +21,7 @@
 - Дополнительно пишет `entity_pos`, `entity_yaw`, `entity_pitch` (полезно для конвертации)
 - Дедуплицирует кадры (если transform не изменился), можно выключить
 - Экспортирует JSON в `<game>/display-recordings/<name>-<timestamp>.json`
+- Записывает позицию камеры игрока (`camera_pos`, `camera_yaw`, `camera_pitch`) и позицию камеры относительно каждого дисплея (`camera_rel` = camera - entity_pos) в каждом sample
 
 ## Команды (client-side)
 
@@ -31,6 +32,10 @@
 - `/displayrec track all [radius]` — добавить все `item_display` в радиусе
 - `/displayrec track uuid <uuid>` — добавить конкретный `item_display` по UUID
 - `/displayrec dedupe on|off` — включить/выключить дедупликацию неизменившихся кадров
+- `/displayrec cam nearest [radius]` - показать позицию камеры игрока относительно ближайшего Item Display
+- `/displayrec cam all [radius]` - показать позицию камеры относительно всех item_display в радиусе
+- `/displayrec cam uuid <uuid>` - показать позицию камеры относительно конкретного Item Display
+- `/displayrec cam tracked` - показать позицию камеры относительно всех отслеживаемых дисплеев
 
 > Примечание: команды клиентские (Fabric Client Command API). Серверная установка не требуется.
 

@@ -88,6 +88,45 @@ public final class DisplayRecCommands {
                                 ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Usage: /displayrec track nearest [radius] | track all [radius] | track uuid <uuid>"));
                                 return Command.SINGLE_SUCCESS;
                             }))
+                    .then(ClientCommandManager.literal("cam")
+                            .then(ClientCommandManager.literal("nearest")
+                                    .executes(ctx -> {
+                                        RecordingManager.camNearest(client(), 6.0);
+                                        return Command.SINGLE_SUCCESS;
+                                    })
+                                    .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
+                                            .executes(ctx -> {
+                                                double radius = DoubleArgumentType.getDouble(ctx, "radius");
+                                                RecordingManager.camNearest(client(), radius);
+                                                return Command.SINGLE_SUCCESS;
+                                            })))
+                            .then(ClientCommandManager.literal("all")
+                                    .executes(ctx -> {
+                                        RecordingManager.camAll(client(), 6.0);
+                                        return Command.SINGLE_SUCCESS;
+                                    })
+                                    .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
+                                            .executes(ctx -> {
+                                                double radius = DoubleArgumentType.getDouble(ctx, "radius");
+                                                RecordingManager.camAll(client(), radius);
+                                                return Command.SINGLE_SUCCESS;
+                                            })))
+                            .then(ClientCommandManager.literal("uuid")
+                                    .then(ClientCommandManager.argument("uuid", StringArgumentType.word())
+                                            .executes(ctx -> {
+                                                String uuid = StringArgumentType.getString(ctx, "uuid");
+                                                RecordingManager.camUuid(client(), uuid);
+                                                return Command.SINGLE_SUCCESS;
+                                            })))
+                            .then(ClientCommandManager.literal("tracked")
+                                    .executes(ctx -> {
+                                        RecordingManager.camTracked(client());
+                                        return Command.SINGLE_SUCCESS;
+                                    }))
+                            .executes(ctx -> {
+                                ctx.getSource().sendFeedback(Text.literal("\u00a7e[DisplayRec] Usage: /displayrec cam nearest [radius] | cam all [radius] | cam uuid <uuid> | cam tracked"));
+                                return Command.SINGLE_SUCCESS;
+                            }))
                     .then(ClientCommandManager.literal("dedupe")
                             .then(ClientCommandManager.literal("on").executes(ctx -> {
                                 RecordingManager.setDedupe(true);
@@ -104,7 +143,7 @@ public final class DisplayRecCommands {
                                 return Command.SINGLE_SUCCESS;
                             }))
                     .executes(ctx -> {
-                        ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Commands: /displayrec start [name] [radius] | stop | status | list [radius] | track nearest|all|uuid ... | dedupe on|off"));
+                        ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Commands: /displayrec start [name] [radius] | stop | status | list [radius] | track nearest|all|uuid ... | cam nearest|all|uuid|tracked ... | dedupe on|off"));
                         return Command.SINGLE_SUCCESS;
                     }));
         });

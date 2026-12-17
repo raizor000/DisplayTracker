@@ -6,6 +6,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.storage.NbtWriteView;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.AffineTransformation;
+import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionfc;
 import org.joml.Vector3fc;
 
@@ -24,6 +25,10 @@ public final class TransformUtil {
     }
 
     public static TransformSample capture(DisplayEntity entity, int tick, long timeMs) {
+        return capture(entity, tick, timeMs, null, Float.NaN, Float.NaN);
+    }
+
+    public static TransformSample capture(DisplayEntity entity, int tick, long timeMs, Vec3d cameraPos, float cameraYaw, float cameraPitch) {
         AffineTransformation t = DisplayEntity.getTransformation(entity.getDataTracker());
 
         TransformSample s = new TransformSample();
@@ -43,6 +48,17 @@ public final class TransformUtil {
         s.entity_pos = new double[]{entity.getX(), entity.getY(), entity.getZ()};
         s.entity_yaw = entity.getYaw();
         s.entity_pitch = entity.getPitch();
+
+        if (cameraPos != null) {
+            s.camera_pos = new double[]{cameraPos.x, cameraPos.y, cameraPos.z};
+            s.camera_rel = new double[]{
+                    cameraPos.x - entity.getX(),
+                    cameraPos.y - entity.getY(),
+                    cameraPos.z - entity.getZ()
+            };
+            s.camera_yaw = cameraYaw;
+            s.camera_pitch = cameraPitch;
+        }
         return s;
     }
 
@@ -55,6 +71,14 @@ public final class TransformUtil {
                 && sameVec(a.entity_pos, b.entity_pos)
                 && a.entity_yaw == b.entity_yaw
                 && a.entity_pitch == b.entity_pitch;
+    }
+
+    public static boolean sameCamera(TransformSample a, TransformSample b) {
+        if (a == null || b == null) return false;
+        return sameVec(a.camera_pos, b.camera_pos)
+                && sameVec(a.camera_rel, b.camera_rel)
+                && Float.floatToIntBits(a.camera_yaw) == Float.floatToIntBits(b.camera_yaw)
+                && Float.floatToIntBits(a.camera_pitch) == Float.floatToIntBits(b.camera_pitch);
     }
 
     /**

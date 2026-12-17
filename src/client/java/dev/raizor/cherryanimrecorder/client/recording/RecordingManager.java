@@ -8,10 +8,12 @@ import dev.raizor.cherryanimrecorder.client.model.TransformSample;
 import dev.raizor.cherryanimrecorder.client.util.TransformUtil;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.decoration.DisplayEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -240,6 +242,7 @@ public final class RecordingManager {
             sendFeedback(client, "§c[DisplayRec] No Item Displays found within radius " + radius + " blocks.");
             return;
         }
+        CameraSnapshot cam = cameraSnapshot(client);
         int added = 0;
         for (DisplayEntity.ItemDisplayEntity e : list) {
             if (!tracks.containsKey(e.getUuid())) {
@@ -247,7 +250,7 @@ public final class RecordingManager {
                 // Capture initial for newly tracked entity if already recording.
                 if (recording) {
                     TrackedEntity t = tracks.get(e.getUuid());
-                    TransformSample s = TransformUtil.capture(e, tickIndex, getRelativeMs());
+                    TransformSample s = TransformUtil.capture(e, tickIndex, getRelativeMs(), cam.pos, cam.yaw, cam.pitch);
                     t.recording.initial = copySample(s);
                     t.recording.samples.add(s);
                     t.lastSample = s;
@@ -267,6 +270,94 @@ public final class RecordingManager {
         sampleAll(client, false);
     }
 
+    public static void camNearest(MinecraftClient client, double radius) {
+        if (client.player == null || client.world == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No client world/player available.");
+            return;
+        }
+        DisplayEntity.ItemDisplayEntity target = findNearestItemDisplay(client, radius);
+        if (target == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No Item Display found within radius " + radius + " blocks.");
+            return;
+        }
+        reportCameraRelative(client, List.of(target));
+    }
+
+    public static void camAll(MinecraftClient client, double radius) {
+        if (client.player == null || client.world == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No client world/player available.");
+            return;
+        }
+        List<DisplayEntity.ItemDisplayEntity> list = findItemDisplays(client, radius);
+        if (list.isEmpty()) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No Item Displays found within radius " + radius + " blocks.");
+            return;
+        }
+        reportCameraRelative(client, list);
+    }
+
+    public static void camUuid(MinecraftClient client, String uuidStr) {
+        if (client.world == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No client world available.");
+            return;
+        }
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(uuidStr);
+        } catch (IllegalArgumentException e) {
+            sendFeedback(client, "\u00a7c[DisplayRec] Invalid UUID: " + uuidStr);
+            return;
+        }
+        DisplayEntity.ItemDisplayEntity found = findTrackedDisplay(client.world, uuid);
+        if (found == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] Item Display with UUID " + uuid + " not found in loaded client world.");
+            return;
+        }
+        reportCameraRelative(client, List.of(found));
+    }
+
+    public static void camTracked(MinecraftClient client) {
+        if (client.player == null || client.world == null) {
+            sendFeedback(client, "\u00a7c[DisplayRec] No client world/player available.");
+            return;
+        }
+        if (tracks.isEmpty()) {
+            sendFeedback(client, "\u00a7e[DisplayRec] No tracked entities. Use /displayrec track ... first.");
+            return;
+        }
+        List<DisplayEntity.ItemDisplayEntity> list = new ArrayList<>();
+        for (UUID uuid : tracks.keySet()) {
+            DisplayEntity.ItemDisplayEntity found = findTrackedDisplay(client.world, uuid);
+            if (found != null) list.add(found);
+        }
+        if (list.isEmpty()) {
+            sendFeedback(client, "\u00a7c[DisplayRec] Tracked entities are not currently loaded.");
+            return;
+        }
+        reportCameraRelative(client, list);
+    }
+
+    private static void reportCameraRelative(MinecraftClient client, List<DisplayEntity.ItemDisplayEntity> targets) {
+        CameraSnapshot cam = cameraSnapshot(client);
+        if (!cam.hasPos()) {
+            sendFeedback(client, "\u00a7c[DisplayRec] Camera position is not available.");
+            return;
+        }
+        sendFeedback(client, String.format("\u00a7a[DisplayRec] Camera: \u00a7f[%.3f, %.3f, %.3f] \u00a7ayaw=\u00a7f%.2f \u00a7apitch=\u00a7f%.2f",
+                cam.pos.x, cam.pos.y, cam.pos.z, cam.yaw, cam.pitch));
+        for (DisplayEntity.ItemDisplayEntity e : targets) {
+            double rx = cam.pos.x - e.getX();
+            double ry = cam.pos.y - e.getY();
+            double rz = cam.pos.z - e.getZ();
+            String name = e.getCustomName() != null ? e.getCustomName().getString() : "<unnamed>";
+            String modelId = getItemModelId(e);
+            String modelPart = modelId != null ? " model=" + modelId : "";
+            sendFeedback(client, String.format("\u00a77- %s (%s%s)", e.getUuid(), name, modelPart));
+            sendFeedback(client, String.format("\u00a77  entity_pos=\u00a7f[%.3f, %.3f, %.3f] \u00a77cam_rel=\u00a7f[%.3f, %.3f, %.3f] \u00a77dist=%.3f",
+                    e.getX(), e.getY(), e.getZ(), rx, ry, rz, Math.sqrt(rx * rx + ry * ry + rz * rz)));
+        }
+    }
+
     private static void addTrackAndReport(MinecraftClient client, DisplayEntity.ItemDisplayEntity target) {
         if (tracks.containsKey(target.getUuid())) {
             sendFeedback(client, "§e[DisplayRec] Entity already tracked: " + target.getUuid());
@@ -275,7 +366,8 @@ public final class RecordingManager {
         addTrack(target, client.world);
         if (recording) {
             TrackedEntity t = tracks.get(target.getUuid());
-            TransformSample s = TransformUtil.capture(target, tickIndex, getRelativeMs());
+            CameraSnapshot cam = cameraSnapshot(client);
+            TransformSample s = TransformUtil.capture(target, tickIndex, getRelativeMs(), cam.pos, cam.yaw, cam.pitch);
             t.recording.initial = copySample(s);
             t.recording.samples.add(s);
             t.lastSample = s;
@@ -310,6 +402,7 @@ public final class RecordingManager {
         ClientWorld world = client.world;
         if (world == null) return;
         long nowMs = getRelativeMs();
+        CameraSnapshot cam = cameraSnapshot(client);
 
         for (TrackedEntity tracked : tracks.values()) {
             DisplayEntity.ItemDisplayEntity display = findTrackedDisplay(world, tracked.uuid);
@@ -325,12 +418,14 @@ public final class RecordingManager {
             }
             tracked.lastSeenTick = tickIndex;
 
-            TransformSample sample = TransformUtil.capture(display, tickIndex, nowMs);
+            TransformSample sample = TransformUtil.capture(display, tickIndex, nowMs, cam.pos, cam.yaw, cam.pitch);
             if (isInitial || tracked.recording.initial == null) {
                 tracked.recording.initial = copySample(sample);
             }
 
-            if (dedupe && !isInitial && tracked.lastSample != null && TransformUtil.sameTransform(tracked.lastSample, sample)) {
+            if (dedupe && !isInitial && tracked.lastSample != null
+                    && TransformUtil.sameTransform(tracked.lastSample, sample)
+                    && TransformUtil.sameCamera(tracked.lastSample, sample)) {
                 continue;
             }
 
@@ -341,7 +436,8 @@ public final class RecordingManager {
                     tracked.recording.samples.add(sample);
                     tracked.lastSample = sample;
                     totalSamplesWritten++;
-                } else if (!TransformUtil.sameTransform(tracked.lastSample, sample)) {
+                } else if (!TransformUtil.sameTransform(tracked.lastSample, sample)
+                        || !TransformUtil.sameCamera(tracked.lastSample, sample)) {
                     tracked.recording.samples.add(sample);
                     tracked.lastSample = sample;
                     totalSamplesWritten++;
@@ -496,6 +592,10 @@ public final class RecordingManager {
         c.entity_pos = s.entity_pos.clone();
         c.entity_yaw = s.entity_yaw;
         c.entity_pitch = s.entity_pitch;
+        c.camera_pos = s.camera_pos != null ? s.camera_pos.clone() : null;
+        c.camera_rel = s.camera_rel != null ? s.camera_rel.clone() : null;
+        c.camera_yaw = s.camera_yaw;
+        c.camera_pitch = s.camera_pitch;
         return c;
     }
 
@@ -508,11 +608,36 @@ public final class RecordingManager {
         totalSamplesWritten = 0;
     }
 
+    private static CameraSnapshot cameraSnapshot(MinecraftClient client) {
+        try {
+            Camera cam = client.gameRenderer.getCamera();
+            if (cam != null) {
+                return new CameraSnapshot(cam.getPos(), cam.getYaw(), cam.getPitch());
+            }
+        } catch (Throwable ignored) {
+            // Fall back to player eye position below.
+        }
+        if (client.player != null) {
+            return new CameraSnapshot(client.player.getEyePos(), client.player.getYaw(), client.player.getPitch());
+        }
+        return new CameraSnapshot(null, Float.NaN, Float.NaN);
+    }
+
+    public static CameraSnapshot getCameraSnapshot(MinecraftClient client) {
+        return cameraSnapshot(client);
+    }
+
     private static void sendFeedback(MinecraftClient client, String message) {
         if (client.player != null) {
             client.player.sendMessage(Text.literal(message), false);
         } else {
             LOGGER.info(message);
+        }
+    }
+
+    public record CameraSnapshot(Vec3d pos, float yaw, float pitch) {
+        public boolean hasPos() {
+            return pos != null;
         }
     }
 }
