@@ -1,49 +1,66 @@
 # Display Tracker
 
-Клиентский Fabric-мод для записи анимации `Item Display` (Display Entity) в Minecraft и экспорта в JSON. Мод не привязан к конкретному серверу, ресурспаку или набору оружия: он записывает стандартные transform-данные любых `item_display` в загруженном мире.
+[Русский](README.ru.md)
+
+A client-side Fabric mod for recording `Item Display` (Display Entity) animations in Minecraft and exporting them to JSON. It is not tied to any specific server, resource pack, or weapon pack: it records standard transform data from any `item_display` in the loaded world.
 
 - Minecraft: **1.21.11**
 - Loader: **Fabric**
-- Язык: **Java 21**
-- Mapping: **Yarn**
-- Сборка: **Gradle (Loom)**
+- Java: **21**
+- Mappings: **Yarn**
+- Build: **Gradle (Loom)**
 - Mod ID: `displaytracker`
+- Configuration: **Mod Menu** (optional) + `config/displaytracker.json`
 
-## Возможности
+## Features
 
-- Клиентские команды `/displayrec ...`
-- Выбор ближайшего `item_display`, всех `item_display` в радиусе или конкретного по UUID
-- Запись каждый клиентский тик (20 TPS):
+- Client-side `/displayrec ...` commands
+- Track the nearest `item_display`, all `item_display` entities within a radius, or a specific entity by UUID
+- Sample every client tick (20 TPS):
   - `translation` (x, y, z)
   - `left_rotation` (x, y, z, w)
   - `scale` (x, y, z)
   - `right_rotation` (x, y, z, w)
-- Дополнительные поля: `entity_pos`, `entity_yaw`, `entity_pitch`, а также метаданные модели/предмета
-- Запись позиции камеры игрока (`camera_pos`, `camera_yaw`, `camera_pitch`) и позиции камеры относительно каждого дисплея (`camera_rel` = camera - entity_pos) в каждом sample
-- Опциональная дедупликация неизменившихся кадров
-- Экспорт в `<game>/display-recordings/<name>-<yyyyMMdd-HHmmss>.json`
-- Безопасная работа с пропавшими сущностями: если сущность выгрузилась, запись продолжается, а факт пропажи отмечается в метаданных
+- Extra fields: `entity_pos`, `entity_yaw`, `entity_pitch`, plus item/model metadata
+- Optional camera data in every sample: `camera_pos`, `camera_rel`, `camera_yaw`, `camera_pitch`
+- Optional deduplication of unchanged frames
+- JSON export to a configurable output folder (default: `<game>/display-recordings`)
+- Handles unloaded/missing entities safely: recording continues and metadata marks when the entity went missing
 
-## Команды
+## Configuration
 
-- `/displayrec start [name] [radius]` — начать запись (по умолчанию ближайший `item_display`, радиус 6 блоков)
-- `/displayrec stop` — остановить запись и сохранить JSON
-- `/displayrec status` — показать текущий статус, длительность, тики, сущности и сэмплы
-- `/displayrec list [radius]` — показать `item_display` рядом с игроком
-- `/displayrec track nearest [radius]` — добавить ближайший `item_display`
-- `/displayrec track all [radius]` — добавить все `item_display` в радиусе
-- `/displayrec track uuid <uuid>` — добавить `item_display` по UUID
-- `/displayrec dedupe on|off` — включить/выключить дедупликацию
-- `/displayrec cam nearest [radius]` — показать позицию камеры игрока относительно ближайшего Item Display
-- `/displayrec cam all [radius]` — показать позицию камеры относительно всех `item_display` в радиусе
-- `/displayrec cam uuid <uuid>` — показать позицию камеры относительно конкретного Item Display
-- `/displayrec cam tracked` — показать позицию камеры относительно всех отслеживаемых дисплеев
+Open **Mod Menu → Display Tracker → Configure** if Mod Menu is installed. Settings are saved to `config/displaytracker.json`.
 
-Мод работает только на клиенте; установка на сервер не требуется.
+| Setting | Default | Description |
+| --- | --- | --- |
+| Save folder | `display-recordings` | Output folder for recordings and camera reports. Relative paths are resolved against the game directory; absolute paths and `~` are supported. |
+| Mod language | `English` | Language for mod messages and the config screen (`English` / `Русский`). |
+| Default radius | `6.0` | Default search radius for commands that do not specify one. Range: `0.5`–`256`. |
+| Skip unchanged frames | `ON` | Default deduplication state (`dedupe`). |
+| Record camera data | `ON` | Include camera fields in recorded samples. |
 
-## Формат экспорта
+Mod Menu is optional — without it the mod still works using defaults and its config file is created automatically.
 
-Файл: `display-recordings/<name>-<yyyyMMdd-HHmmss>.json`
+## Commands
+
+- `/displayrec start [name] [radius]` — start recording (default: nearest `item_display`, configured default radius)
+- `/displayrec stop` — stop recording and save JSON
+- `/displayrec status` — current status, duration, ticks, entities, samples
+- `/displayrec list [radius]` — list nearby `item_display` entities
+- `/displayrec track nearest [radius]` — track the nearest `item_display`
+- `/displayrec track all [radius]` — track all `item_display` entities in radius
+- `/displayrec track uuid <uuid>` — track an `item_display` by UUID
+- `/displayrec cam nearest [radius]` — show camera position relative to the nearest Item Display
+- `/displayrec cam all [radius]` — show camera position relative to all Item Displays in radius
+- `/displayrec cam uuid <uuid>` — show camera position relative to a specific Item Display
+- `/displayrec cam tracked` — show camera position relative to all tracked displays
+- `/displayrec dedupe on|off` — enable/disable deduplication at runtime
+
+The mod is client-side only; no server installation is required.
+
+## Export Format
+
+File: `<save folder>/<name>-<yyyyMMdd-HHmmss>.json` (default folder: `display-recordings/`). Camera reports are saved as `camera-relative-<yyyyMMdd-HHmmss>.txt` in the same output folder.
 
 ```json
 {
@@ -75,7 +92,11 @@
         "right_rotation": [0.0, 0.0, 0.0, 1.0],
         "entity_pos": [10.5, 65.0, -3.5],
         "entity_yaw": 0.0,
-        "entity_pitch": 0.0
+        "entity_pitch": 0.0,
+        "camera_pos": [10.5, 66.62, -3.5],
+        "camera_rel": [0.0, 1.62, 0.0],
+        "camera_yaw": 0.0,
+        "camera_pitch": 0.0
       },
       "samples": [
         {
@@ -87,7 +108,11 @@
           "right_rotation": [0.0, 0.0, 0.0, 1.0],
           "entity_pos": [10.5, 65.0, -3.5],
           "entity_yaw": 0.0,
-          "entity_pitch": 0.0
+          "entity_pitch": 0.0,
+          "camera_pos": [10.5, 66.62, -3.5],
+          "camera_rel": [0.0, 1.62, 0.0],
+          "camera_yaw": 0.0,
+          "camera_pitch": 0.0
         }
       ]
     }
@@ -95,49 +120,55 @@
 }
 ```
 
-## Сборка
+## Building
 
-Требования:
+Requirements:
 - JDK 21+
-- Fabric Loom / Gradle 8+
+- Network access to Fabric/Terraformers Maven repositories
 
 ```bash
 ./gradlew build
 ```
 
-Готовый jar: `build/libs/displaytracker-<version>.jar`
+Output jar: `build/libs/displaytracker-<version>.jar`
 
-## Установка
+## Installation
 
-1. Установите Fabric Loader для Minecraft 1.21.11.
-2. Установите Fabric API.
-3. Скопируйте `displaytracker-<version>.jar` в папку `mods`.
-4. Запустите клиент.
+1. Install Fabric Loader for Minecraft 1.21.11.
+2. Install Fabric API.
+3. (Optional) Install Mod Menu to configure the mod in-game.
+4. Put `displaytracker-<version>.jar` into the `mods` folder.
+5. Launch the client.
 
-## Проверка в игре
+## Testing In-Game
 
-1. Зайдите в мир и создайте `item_display`, например:
+1. Join a world and summon an `item_display`:
    `/summon minecraft:item_display ~ ~1 ~ {item:{id:"minecraft:diamond_sword",count:1}}`
-2. Начните запись: `/displayrec start test 8`
-3. Проиграйте анимацию.
-4. Остановите запись: `/displayrec stop`
-5. JSON появится в `display-recordings/` внутри директории игры.
+2. Start recording: `/displayrec start test 8`
+3. Play the animation.
+4. Stop recording: `/displayrec stop`
+5. The JSON file appears in the configured output folder (default: `display-recordings/` inside the game directory).
 
-## Заметки для конвертации в glTF/GLB
+## glTF / GLB Conversion Notes
 
-- Minecraft: +X восток, +Y вверх, +Z юг. Обычно требуется конвертация осей под glTF.
-- 1 блок Minecraft = 1 метр (удобно принять 1:1).
-- Частота записи — 20 тиков/сек; время в секундах: `tick / 20.0` или `time_ms / 1000.0`.
-- Кватернионы записаны в порядке `[x, y, z, w]`.
-- `translation / left_rotation / scale / right_rotation` — нативный transform Display-сущности.
-- `entity_pos / entity_yaw / entity_pitch` — мировая позиция и ориентация сущности.
-- При включённой дедупликации в `samples` попадают только изменившиеся кадры и начальный кадр.
+- Minecraft axes: +X east, +Y up, +Z south. Axis conversion is usually needed for glTF.
+- 1 Minecraft block = 1 meter (1:1 is convenient).
+- Sampling rate is 20 ticks/second; time in seconds is `tick / 20.0` or `time_ms / 1000.0`.
+- Quaternions use the `[x, y, z, w]` order.
+- `translation / left_rotation / scale / right_rotation` are the native Display entity transform.
+- `entity_pos / entity_yaw / entity_pitch` are the entity's world position and orientation.
+- `camera_pos` is the camera world position; `camera_rel` is `camera_pos - entity_pos`.
+- With deduplication enabled, `samples` includes the initial sample and changed frames only.
 
-## Структура кода
+## Code Structure
 
-- `client/DisplayTrackerClient.java` — точка входа клиентского мода
-- `client/command/DisplayRecCommands.java` — регистрация команд `/displayrec`
-- `client/recording/RecordingManager.java` — состояние записи, сбор сэмплов, сохранение
-- `client/recording/TrackedEntity.java` — состояние отслеживаемой сущности
-- `client/model/EntityRecording.java`, `RecordingFile.java`, `TransformSample.java` — модель JSON-экспорта
-- `client/util/TransformUtil.java` — чтение transform-данных и утилиты
+- `client/DisplayTrackerClient.java` — client mod entrypoint
+- `client/command/DisplayRecCommands.java` — `/displayrec` command registration
+- `client/recording/RecordingManager.java` — recording state, sampling, saving
+- `client/recording/TrackedEntity.java` — tracked entity state
+- `client/model/*` — JSON export models
+- `client/util/TransformUtil.java` — transform/metadata reading utilities
+- `client/config/*` — config file and language enum
+- `client/i18n/Localization.java` — English/Russian mod messages
+- `client/gui/DisplayTrackerConfigScreen.java` — in-game config screen
+- `client/integration/DisplayTrackerModMenuIntegration.java` — Mod Menu entrypoint

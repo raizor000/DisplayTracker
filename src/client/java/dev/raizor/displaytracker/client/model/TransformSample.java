@@ -20,6 +20,6 @@ public class TransformSample {
     // Player camera (useful for camera-relative animation work).
     public double[] camera_pos;       // [x, y, z] world position
     public double[] camera_rel;       // [x, y, z] camera position relative to entity_pos (camera - entity)
-    public float camera_yaw;
-    public float camera_pitch;
+    public Float camera_yaw;
+    public Float camera_pitch;
 }

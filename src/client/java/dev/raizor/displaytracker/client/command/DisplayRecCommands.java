@@ -3,10 +3,11 @@ package dev.raizor.displaytracker.client.command;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import dev.raizor.displaytracker.client.config.ModConfig;
+import dev.raizor.displaytracker.client.i18n.Localization;
 import dev.raizor.displaytracker.client.recording.RecordingManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.minecraft.text.Text;
 
 public final class DisplayRecCommands {
     private DisplayRecCommands() {
@@ -17,13 +18,13 @@ public final class DisplayRecCommands {
             dispatcher.register(ClientCommandManager.literal("displayrec")
                     .then(ClientCommandManager.literal("start")
                             .executes(ctx -> {
-                                RecordingManager.start(client(), defaultName(), 6.0);
+                                RecordingManager.start(client(), defaultName(), defaultRadius());
                                 return Command.SINGLE_SUCCESS;
                             })
                             .then(ClientCommandManager.argument("name", StringArgumentType.word())
                                     .executes(ctx -> {
                                         String name = StringArgumentType.getString(ctx, "name");
-                                        RecordingManager.start(client(), name, 6.0);
+                                        RecordingManager.start(client(), name, defaultRadius());
                                         return Command.SINGLE_SUCCESS;
                                     })
                                     .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -45,7 +46,7 @@ public final class DisplayRecCommands {
                             }))
                     .then(ClientCommandManager.literal("list")
                             .executes(ctx -> {
-                                RecordingManager.listNearby(client(), 6.0);
+                                RecordingManager.listNearby(client(), defaultRadius());
                                 return Command.SINGLE_SUCCESS;
                             })
                             .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -57,7 +58,7 @@ public final class DisplayRecCommands {
                     .then(ClientCommandManager.literal("track")
                             .then(ClientCommandManager.literal("nearest")
                                     .executes(ctx -> {
-                                        RecordingManager.trackNearest(client(), 6.0);
+                                        RecordingManager.trackNearest(client(), defaultRadius());
                                         return Command.SINGLE_SUCCESS;
                                     })
                                     .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -68,7 +69,7 @@ public final class DisplayRecCommands {
                                             })))
                             .then(ClientCommandManager.literal("all")
                                     .executes(ctx -> {
-                                        RecordingManager.trackAll(client(), 6.0);
+                                        RecordingManager.trackAll(client(), defaultRadius());
                                         return Command.SINGLE_SUCCESS;
                                     })
                                     .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -85,13 +86,13 @@ public final class DisplayRecCommands {
                                                 return Command.SINGLE_SUCCESS;
                                             })))
                             .executes(ctx -> {
-                                ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Usage: /displayrec track nearest [radius] | track all [radius] | track uuid <uuid>"));
+                                ctx.getSource().sendFeedback(Localization.text("track_usage"));
                                 return Command.SINGLE_SUCCESS;
                             }))
                     .then(ClientCommandManager.literal("cam")
                             .then(ClientCommandManager.literal("nearest")
                                     .executes(ctx -> {
-                                        RecordingManager.camNearest(client(), 6.0);
+                                        RecordingManager.camNearest(client(), defaultRadius());
                                         return Command.SINGLE_SUCCESS;
                                     })
                                     .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -102,7 +103,7 @@ public final class DisplayRecCommands {
                                             })))
                             .then(ClientCommandManager.literal("all")
                                     .executes(ctx -> {
-                                        RecordingManager.camAll(client(), 6.0);
+                                        RecordingManager.camAll(client(), defaultRadius());
                                         return Command.SINGLE_SUCCESS;
                                     })
                                     .then(ClientCommandManager.argument("radius", DoubleArgumentType.doubleArg(0.5, 256.0))
@@ -124,26 +125,27 @@ public final class DisplayRecCommands {
                                         return Command.SINGLE_SUCCESS;
                                     }))
                             .executes(ctx -> {
-                                ctx.getSource().sendFeedback(Text.literal("\u00a7e[DisplayRec] Usage: /displayrec cam nearest [radius] | cam all [radius] | cam uuid <uuid> | cam tracked"));
+                                ctx.getSource().sendFeedback(Localization.text("cam_usage"));
                                 return Command.SINGLE_SUCCESS;
                             }))
                     .then(ClientCommandManager.literal("dedupe")
                             .then(ClientCommandManager.literal("on").executes(ctx -> {
                                 RecordingManager.setDedupe(true);
-                                ctx.getSource().sendFeedback(Text.literal("§a[DisplayRec] Transform deduplication: ON"));
+                                ctx.getSource().sendFeedback(Localization.text("dedupe_on"));
                                 return Command.SINGLE_SUCCESS;
                             }))
                             .then(ClientCommandManager.literal("off").executes(ctx -> {
                                 RecordingManager.setDedupe(false);
-                                ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Transform deduplication: OFF"));
+                                ctx.getSource().sendFeedback(Localization.text("dedupe_off"));
                                 return Command.SINGLE_SUCCESS;
                             }))
                             .executes(ctx -> {
-                                ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Dedupe is currently " + (RecordingManager.isDedupe() ? "ON" : "OFF")));
+                                ctx.getSource().sendFeedback(Localization.text("dedupe_current",
+                        Localization.tr(RecordingManager.isDedupe() ? "state_on" : "state_off")));
                                 return Command.SINGLE_SUCCESS;
                             }))
                     .executes(ctx -> {
-                        ctx.getSource().sendFeedback(Text.literal("§e[DisplayRec] Commands: /displayrec start [name] [radius] | stop | status | list [radius] | track nearest|all|uuid ... | cam nearest|all|uuid|tracked ... | dedupe on|off"));
+                        ctx.getSource().sendFeedback(Localization.text("commands_help"));
                         return Command.SINGLE_SUCCESS;
                     }));
         });
@@ -155,5 +157,9 @@ public final class DisplayRecCommands {
 
     private static String defaultName() {
         return "recording";
+    }
+
+    private static double defaultRadius() {
+        return ModConfig.get().getDefaultRadius();
     }
 }

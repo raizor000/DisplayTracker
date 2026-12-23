@@ -15,11 +15,17 @@
   "entrypoints": {
     "client": [
       "dev.raizor.displaytracker.client.DisplayTrackerClient"
+    ],
+    "modmenu": [
+      "dev.raizor.displaytracker.client.integration.DisplayTrackerModMenuIntegration"
     ]
   },
   "depends": {
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
     "minecraft": "${minecraft_version}"
+  },
+  "recommends": {
+    "modmenu": ">=17.0.1"
   }
 }

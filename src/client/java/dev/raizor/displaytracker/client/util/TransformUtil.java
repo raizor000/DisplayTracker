@@ -77,8 +77,13 @@ public final class TransformUtil {
         if (a == null || b == null) return false;
         return sameVec(a.camera_pos, b.camera_pos)
                 && sameVec(a.camera_rel, b.camera_rel)
-                && Float.floatToIntBits(a.camera_yaw) == Float.floatToIntBits(b.camera_yaw)
-                && Float.floatToIntBits(a.camera_pitch) == Float.floatToIntBits(b.camera_pitch);
+                && sameNullableFloat(a.camera_yaw, b.camera_yaw)
+                && sameNullableFloat(a.camera_pitch, b.camera_pitch);
+    }
+
+    private static boolean sameNullableFloat(Float a, Float b) {
+        if (a == null || b == null) return a == b;
+        return Float.floatToIntBits(a) == Float.floatToIntBits(b);
     }
 
     /**
