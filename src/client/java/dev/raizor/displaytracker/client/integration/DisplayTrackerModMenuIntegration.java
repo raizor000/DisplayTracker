@@ -9,7 +9,7 @@ import dev.raizor.displaytracker.client.config.ModConfig;
 import dev.raizor.displaytracker.client.gui.DisplayTrackerConfigScreen;
 import dev.raizor.displaytracker.client.i18n.Localization;
 import dev.raizor.displaytracker.client.update.VersionChecker;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public final class DisplayTrackerModMenuIntegration implements ModMenuApi {
     @Override
@@ -30,7 +30,7 @@ public final class DisplayTrackerModMenuIntegration implements ModMenuApi {
                 }
 
                 @Override
-                public Text getUpdateMessage() {
+                public Component getUpdateMessage() {
                     return Localization.text("update_available", notice.latestVersion());
                 }
 

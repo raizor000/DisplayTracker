@@ -8,8 +8,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -138,7 +138,7 @@ public final class VersionChecker {
         return trimmed;
     }
 
-    private static void onClientTick(MinecraftClient client) {
+    private static void onClientTick(Minecraft client) {
         UpdateNotice notice = pendingNotice;
         if (notice == null || notified) return;
         if (!ModConfig.get().checkForUpdates) {
@@ -149,8 +149,8 @@ public final class VersionChecker {
 
         notified = true;
         pendingNotice = null;
-        client.player.sendMessage(Text.literal(Localization.tr("update_chat",
-                notice.latestVersion(), notice.currentVersion(), notice.releaseUrl())), false);
+        client.player.sendSystemMessage(Component.literal(Localization.tr("update_chat",
+                notice.latestVersion(), notice.currentVersion(), notice.releaseUrl())));
     }
 
     public record UpdateNotice(String currentVersion, String latestVersion, String releaseUrl) {

@@ -1,12 +1,12 @@
 package dev.raizor.displaytracker.client.util;
 
+import com.mojang.math.Transformation;
 import dev.raizor.displaytracker.client.model.TransformSample;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.storage.NbtWriteView;
-import net.minecraft.util.ErrorReporter;
-import net.minecraft.util.math.AffineTransformation;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionfc;
 import org.joml.Vector3fc;
 
@@ -24,21 +24,21 @@ public final class TransformUtil {
     private TransformUtil() {
     }
 
-    public static TransformSample capture(DisplayEntity entity, int tick, long timeMs) {
+    public static TransformSample capture(Display entity, int tick, long timeMs) {
         return capture(entity, tick, timeMs, null, Float.NaN, Float.NaN);
     }
 
-    public static TransformSample capture(DisplayEntity entity, int tick, long timeMs, Vec3d cameraPos, float cameraYaw, float cameraPitch) {
-        AffineTransformation t = DisplayEntity.getTransformation(entity.getDataTracker());
+    public static TransformSample capture(Display entity, int tick, long timeMs, Vec3 cameraPos, float cameraYaw, float cameraPitch) {
+        Transformation t = Display.createTransformation(entity.getEntityData());
 
         TransformSample s = new TransformSample();
         s.tick = tick;
         s.time_ms = timeMs;
 
-        Vector3fc translation = t.getTranslation();
-        Quaternionfc leftRot = t.getLeftRotation();
-        Vector3fc scale = t.getScale();
-        Quaternionfc rightRot = t.getRightRotation();
+        Vector3fc translation = t.translation();
+        Quaternionfc leftRot = t.leftRotation();
+        Vector3fc scale = t.scale();
+        Quaternionfc rightRot = t.rightRotation();
 
         s.translation = new double[]{translation.x(), translation.y(), translation.z()};
         s.left_rotation = new float[]{leftRot.x(), leftRot.y(), leftRot.z(), leftRot.w()};
@@ -46,8 +46,8 @@ public final class TransformUtil {
         s.right_rotation = new float[]{rightRot.x(), rightRot.y(), rightRot.z(), rightRot.w()};
 
         s.entity_pos = new double[]{entity.getX(), entity.getY(), entity.getZ()};
-        s.entity_yaw = entity.getYaw();
-        s.entity_pitch = entity.getPitch();
+        s.entity_yaw = entity.getYRot();
+        s.entity_pitch = entity.getXRot();
 
         if (cameraPos != null) {
             s.camera_pos = new double[]{cameraPos.x, cameraPos.y, cameraPos.z};
@@ -90,17 +90,12 @@ public final class TransformUtil {
      * Best-effort metadata from native Display entity NBT/data.
      * Optional fields; failures are ignored.
      */
-    public static Map<String, Object> readDisplayMetadata(DisplayEntity entity) {
+    public static Map<String, Object> readDisplayMetadata(Display entity) {
         Map<String, Object> meta = new LinkedHashMap<>();
         try {
-            meta.put("billboard", entity.getBillboardMode().name());
-        } catch (Throwable ignored) {
-            // optional
-        }
-        try {
-            NbtWriteView view = NbtWriteView.create(ErrorReporter.EMPTY);
-            entity.saveData(view);
-            NbtCompound nbt = view.getNbt();
+            TagValueOutput view = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
+            entity.saveWithoutId(view);
+            CompoundTag nbt = view.buildResult();
             putString(meta, nbt, "billboard");
             putInt(meta, nbt, "interpolation_duration");
             putInt(meta, nbt, "teleport_duration");
@@ -116,21 +111,21 @@ public final class TransformUtil {
         return meta;
     }
 
-    private static void putString(Map<String, Object> meta, NbtCompound nbt, String key) {
+    private static void putString(Map<String, Object> meta, CompoundTag nbt, String key) {
         if (nbt.contains(key)) {
-            meta.put(key, nbt.getString(key, ""));
+            meta.put(key, nbt.getStringOr(key, ""));
         }
     }
 
-    private static void putInt(Map<String, Object> meta, NbtCompound nbt, String key) {
+    private static void putInt(Map<String, Object> meta, CompoundTag nbt, String key) {
         if (nbt.contains(key)) {
-            meta.put(key, nbt.getInt(key, 0));
+            meta.put(key, nbt.getIntOr(key, 0));
         }
     }
 
-    private static void putFloat(Map<String, Object> meta, NbtCompound nbt, String key) {
+    private static void putFloat(Map<String, Object> meta, CompoundTag nbt, String key) {
         if (nbt.contains(key)) {
-            meta.put(key, nbt.getFloat(key, 0.0f));
+            meta.put(key, nbt.getFloatOr(key, 0.0f));
         }
     }
 
