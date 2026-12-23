@@ -2,7 +2,7 @@ package dev.raizor.displaytracker.client.i18n;
 
 import dev.raizor.displaytracker.client.config.ModConfig;
 import dev.raizor.displaytracker.client.config.ModLanguage;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -172,11 +172,11 @@ public final class Localization {
         return String.format(Locale.ROOT, pattern, args);
     }
 
-    public static Text text(String key, Object... args) {
-        return Text.literal(tr(key, args));
+    public static Component text(String key, Object... args) {
+        return Component.literal(tr(key, args));
     }
 
-    public static Text text(ModLanguage language, String key, Object... args) {
-        return Text.literal(tr(language, key, args));
+    public static Component text(ModLanguage language, String key, Object... args) {
+        return Component.literal(tr(language, key, args));
     }
 }

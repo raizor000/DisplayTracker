@@ -9,13 +9,13 @@ import dev.raizor.displaytracker.client.model.RecordingFile;
 import dev.raizor.displaytracker.client.model.TransformSample;
 import dev.raizor.displaytracker.client.util.TransformUtil;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Display;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.world.level.entity.EntityTypeTest;
 
 public final class RecordingManager {
     public static final Logger LOGGER = LoggerFactory.getLogger("displaytracker");
@@ -77,17 +78,17 @@ public final class RecordingManager {
         return System.currentTimeMillis() - startMillis;
     }
 
-    public static void start(MinecraftClient client, String name, double radius) {
+    public static void start(Minecraft client, String name, double radius) {
         if (recording) {
             sendFeedback(client, Localization.tr("already_recording"));
             return;
         }
-        if (client.player == null || client.world == null) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
 
-        DisplayEntity.ItemDisplayEntity target = findNearestItemDisplay(client, radius);
+        Display.ItemDisplay target = findNearestItemDisplay(client, radius);
         if (target == null) {
             sendFeedback(client, Localization.tr("no_item_display_radius", radius));
             return;
@@ -101,7 +102,7 @@ public final class RecordingManager {
         tickIndex = 0;
         totalSamplesWritten = 0;
 
-        addTrack(target, client.world);
+        addTrack(target, client.level);
 
         // Capture initial sample (tick 0)
         sampleAll(client, true);
@@ -109,7 +110,7 @@ public final class RecordingManager {
         sendFeedback(client, Localization.tr("recording_started", recordingName, tracks.size(), dedupe));
     }
 
-    public static void stop(MinecraftClient client) {
+    public static void stop(Minecraft client) {
         if (!recording) {
             sendFeedback(client, Localization.tr("no_active_recording"));
             return;
@@ -146,7 +147,7 @@ public final class RecordingManager {
         recording = false;
     }
 
-    public static void status(MinecraftClient client) {
+    public static void status(Minecraft client) {
         if (!recording) {
             sendFeedback(client, Localization.tr("status_not_recording", dedupe));
             return;
@@ -164,12 +165,12 @@ public final class RecordingManager {
         }
     }
 
-    public static void trackNearest(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) {
+    public static void trackNearest(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
-        DisplayEntity.ItemDisplayEntity target = findNearestItemDisplay(client, radius);
+        Display.ItemDisplay target = findNearestItemDisplay(client, radius);
         if (target == null) {
             sendFeedback(client, Localization.tr("no_item_display_radius", radius));
             return;
@@ -177,8 +178,8 @@ public final class RecordingManager {
         addTrackAndReport(client, target);
     }
 
-    public static void trackUuid(MinecraftClient client, String uuidStr) {
-        if (client.world == null) {
+    public static void trackUuid(Minecraft client, String uuidStr) {
+        if (client.level == null) {
             sendFeedback(client, Localization.tr("no_client_world"));
             return;
         }
@@ -190,13 +191,7 @@ public final class RecordingManager {
             return;
         }
         // Search loaded entities by UUID.
-        DisplayEntity.ItemDisplayEntity found = null;
-        for (net.minecraft.entity.Entity e : client.world.getEntities()) {
-            if (e instanceof DisplayEntity.ItemDisplayEntity ide && ide.getUuid().equals(uuid)) {
-                found = ide;
-                break;
-            }
-        }
+        Display.ItemDisplay found = findTrackedDisplay(client.level, uuid);
         if (found == null) {
             sendFeedback(client, Localization.tr("uuid_not_found", uuid));
             return;
@@ -204,48 +199,48 @@ public final class RecordingManager {
         addTrackAndReport(client, found);
     }
 
-    public static void listNearby(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) {
+    public static void listNearby(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
-        List<DisplayEntity.ItemDisplayEntity> list = findItemDisplays(client, radius);
+        List<Display.ItemDisplay> list = findItemDisplays(client, radius);
         if (list.isEmpty()) {
             sendFeedback(client, Localization.tr("no_item_displays_radius", radius));
             return;
         }
         sendFeedback(client, Localization.tr("found_items", list.size(), radius));
-        for (DisplayEntity.ItemDisplayEntity e : list) {
+        for (Display.ItemDisplay e : list) {
             String name = e.getCustomName() != null ? e.getCustomName().getString() : Localization.tr("unnamed");
             String itemId = getDisplayedItemId(e);
             String modelId = getItemModelId(e);
-            double dist = Math.sqrt(e.squaredDistanceTo(client.player));
-            boolean tracked = tracks.containsKey(e.getUuid());
-            String line = Localization.tr("list_item", e.getUuid(), dist, name, itemId);
+            double dist = Math.sqrt(e.distanceToSqr(client.player));
+            boolean tracked = tracks.containsKey(e.getUUID());
+            String line = Localization.tr("list_item", e.getUUID(), dist, name, itemId);
             if (modelId != null) line += " " + Localization.tr("list_model", modelId);
             if (tracked) line += " " + Localization.tr("list_tracked");
             sendFeedback(client, line);
         }
     }
 
-    public static void trackAll(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) {
+    public static void trackAll(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
-        List<DisplayEntity.ItemDisplayEntity> list = findItemDisplays(client, radius);
+        List<Display.ItemDisplay> list = findItemDisplays(client, radius);
         if (list.isEmpty()) {
             sendFeedback(client, Localization.tr("no_item_displays_radius", radius));
             return;
         }
         CameraSnapshot cam = cameraSampleSnapshot(client);
         int added = 0;
-        for (DisplayEntity.ItemDisplayEntity e : list) {
-            if (!tracks.containsKey(e.getUuid())) {
-                addTrack(e, client.world);
+        for (Display.ItemDisplay e : list) {
+            if (!tracks.containsKey(e.getUUID())) {
+                addTrack(e, client.level);
                 // Capture initial for newly tracked entity if already recording.
                 if (recording) {
-                    TrackedEntity t = tracks.get(e.getUuid());
+                    TrackedEntity t = tracks.get(e.getUUID());
                     TransformSample s = TransformUtil.capture(e, tickIndex, getRelativeMs(), cam.pos, cam.yaw, cam.pitch);
                     t.recording.initial = copySample(s);
                     t.recording.samples.add(s);
@@ -259,19 +254,19 @@ public final class RecordingManager {
         sendFeedback(client, Localization.tr("tracking_total", tracks.size(), added));
     }
 
-    public static void onEndClientTick(MinecraftClient client) {
+    public static void onEndClientTick(Minecraft client) {
         if (!recording) return;
-        if (client.world == null || client.player == null) return;
+        if (client.level == null || client.player == null) return;
         tickIndex++;
         sampleAll(client, false);
     }
 
-    public static void camNearest(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) {
+    public static void camNearest(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
-        DisplayEntity.ItemDisplayEntity target = findNearestItemDisplay(client, radius);
+        Display.ItemDisplay target = findNearestItemDisplay(client, radius);
         if (target == null) {
             sendFeedback(client, Localization.tr("no_item_display_radius", radius));
             return;
@@ -279,12 +274,12 @@ public final class RecordingManager {
         reportCameraRelative(client, List.of(target));
     }
 
-    public static void camAll(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) {
+    public static void camAll(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
-        List<DisplayEntity.ItemDisplayEntity> list = findItemDisplays(client, radius);
+        List<Display.ItemDisplay> list = findItemDisplays(client, radius);
         if (list.isEmpty()) {
             sendFeedback(client, Localization.tr("no_item_displays_radius", radius));
             return;
@@ -292,8 +287,8 @@ public final class RecordingManager {
         reportCameraRelative(client, list);
     }
 
-    public static void camUuid(MinecraftClient client, String uuidStr) {
-        if (client.world == null) {
+    public static void camUuid(Minecraft client, String uuidStr) {
+        if (client.level == null) {
             sendFeedback(client, Localization.tr("no_client_world"));
             return;
         }
@@ -304,7 +299,7 @@ public final class RecordingManager {
             sendFeedback(client, Localization.tr("invalid_uuid", uuidStr));
             return;
         }
-        DisplayEntity.ItemDisplayEntity found = findTrackedDisplay(client.world, uuid);
+        Display.ItemDisplay found = findTrackedDisplay(client.level, uuid);
         if (found == null) {
             sendFeedback(client, Localization.tr("uuid_not_found", uuid));
             return;
@@ -312,8 +307,8 @@ public final class RecordingManager {
         reportCameraRelative(client, List.of(found));
     }
 
-    public static void camTracked(MinecraftClient client) {
-        if (client.player == null || client.world == null) {
+    public static void camTracked(Minecraft client) {
+        if (client.player == null || client.level == null) {
             sendFeedback(client, Localization.tr("no_world_player"));
             return;
         }
@@ -321,9 +316,9 @@ public final class RecordingManager {
             sendFeedback(client, Localization.tr("no_tracked_entities"));
             return;
         }
-        List<DisplayEntity.ItemDisplayEntity> list = new ArrayList<>();
+        List<Display.ItemDisplay> list = new ArrayList<>();
         for (UUID uuid : tracks.keySet()) {
-            DisplayEntity.ItemDisplayEntity found = findTrackedDisplay(client.world, uuid);
+            Display.ItemDisplay found = findTrackedDisplay(client.level, uuid);
             if (found != null) list.add(found);
         }
         if (list.isEmpty()) {
@@ -333,7 +328,7 @@ public final class RecordingManager {
         reportCameraRelative(client, list);
     }
 
-    private static void reportCameraRelative(MinecraftClient client, List<DisplayEntity.ItemDisplayEntity> targets) {
+    private static void reportCameraRelative(Minecraft client, List<Display.ItemDisplay> targets) {
         CameraSnapshot cam = cameraSnapshot(client);
         if (!cam.hasPos()) {
             sendFeedback(client, Localization.tr("camera_unavailable"));
@@ -344,7 +339,7 @@ public final class RecordingManager {
                 cam.pos.x, cam.pos.y, cam.pos.z, cam.yaw, cam.pitch);
         lines.add(header);
         sendFeedback(client, Localization.tr("camera", cam.pos.x, cam.pos.y, cam.pos.z, cam.yaw, cam.pitch));
-        for (DisplayEntity.ItemDisplayEntity e : targets) {
+        for (Display.ItemDisplay e : targets) {
             double rx = cam.pos.x - e.getX();
             double ry = cam.pos.y - e.getY();
             double rz = cam.pos.z - e.getZ();
@@ -352,10 +347,10 @@ public final class RecordingManager {
             String name = e.getCustomName() != null ? e.getCustomName().getString() : Localization.tr("unnamed");
             String modelId = getItemModelId(e);
             String modelPart = modelId != null ? Localization.tr("camera_model", modelId) : "";
-            lines.add(String.format("- %s (%s%s)", e.getUuid(), name, modelPart));
+            lines.add(String.format("- %s (%s%s)", e.getUUID(), name, modelPart));
             lines.add(String.format("  entity_pos=[%.3f, %.3f, %.3f] cam_rel=[%.3f, %.3f, %.3f] dist=%.3f",
                     e.getX(), e.getY(), e.getZ(), rx, ry, rz, dist));
-            sendFeedback(client, Localization.tr("camera_target", e.getUuid(), name, modelPart));
+            sendFeedback(client, Localization.tr("camera_target", e.getUUID(), name, modelPart));
             sendFeedback(client, Localization.tr("camera_target_pos",
                     e.getX(), e.getY(), e.getZ(), rx, ry, rz, dist));
         }
@@ -382,14 +377,14 @@ public final class RecordingManager {
         return out;
     }
 
-    private static void addTrackAndReport(MinecraftClient client, DisplayEntity.ItemDisplayEntity target) {
-        if (tracks.containsKey(target.getUuid())) {
-            sendFeedback(client, Localization.tr("already_tracked", target.getUuid()));
+    private static void addTrackAndReport(Minecraft client, Display.ItemDisplay target) {
+        if (tracks.containsKey(target.getUUID())) {
+            sendFeedback(client, Localization.tr("already_tracked", target.getUUID()));
             return;
         }
-        addTrack(target, client.world);
+        addTrack(target, client.level);
         if (recording) {
-            TrackedEntity t = tracks.get(target.getUuid());
+            TrackedEntity t = tracks.get(target.getUUID());
             CameraSnapshot cam = cameraSampleSnapshot(client);
             TransformSample s = TransformUtil.capture(target, tickIndex, getRelativeMs(), cam.pos, cam.yaw, cam.pitch);
             t.recording.initial = copySample(s);
@@ -399,37 +394,37 @@ public final class RecordingManager {
             totalSamplesWritten++;
         }
         String name = target.getCustomName() != null ? target.getCustomName().getString() : Localization.tr("unnamed");
-        sendFeedback(client, Localization.tr("now_tracking", target.getUuid(), name, tracks.size()));
+        sendFeedback(client, Localization.tr("now_tracking", target.getUUID(), name, tracks.size()));
     }
 
-    private static void addTrack(DisplayEntity.ItemDisplayEntity entity, ClientWorld world) {
+    private static void addTrack(Display.ItemDisplay entity, ClientLevel world) {
         EntityRecording rec = new EntityRecording();
-        rec.uuid = entity.getUuid().toString();
+        rec.uuid = entity.getUUID().toString();
         rec.type = "minecraft:item_display";
         rec.custom_name = entity.getCustomName() != null ? entity.getCustomName().getString() : null;
         rec.metadata.put("entity_id", entity.getId());
-        rec.metadata.put("dimension", world.getRegistryKey().getValue().toString());
+        rec.metadata.put("dimension", world.dimension().identifier().toString());
         putItemIdentity(rec.metadata, entity);
         try {
-            rec.metadata.put("item_display_context", entity.getItemDisplayContext().name());
+            rec.metadata.put("item_display_context", entity.getItemTransform().name());
         } catch (Throwable ignored) {
             // optional
         }
         rec.metadata.putAll(TransformUtil.readDisplayMetadata(entity));
         rec.metadata.put("tracked_at_tick", tickIndex);
 
-        TrackedEntity tracked = new TrackedEntity(entity.getUuid(), rec);
-        tracks.put(entity.getUuid(), tracked);
+        TrackedEntity tracked = new TrackedEntity(entity.getUUID(), rec);
+        tracks.put(entity.getUUID(), tracked);
     }
 
-    private static void sampleAll(MinecraftClient client, boolean isInitial) {
-        ClientWorld world = client.world;
+    private static void sampleAll(Minecraft client, boolean isInitial) {
+        ClientLevel world = client.level;
         if (world == null) return;
         long nowMs = getRelativeMs();
         CameraSnapshot cam = cameraSampleSnapshot(client);
 
         for (TrackedEntity tracked : tracks.values()) {
-            DisplayEntity.ItemDisplayEntity display = findTrackedDisplay(world, tracked.uuid);
+            Display.ItemDisplay display = findTrackedDisplay(world, tracked.uuid);
             if (display == null) {
                 handleMissing(tracked);
                 continue;
@@ -518,28 +513,28 @@ public final class RecordingManager {
         return out;
     }
 
-    private static String getDisplayedItemId(DisplayEntity.ItemDisplayEntity entity) {
+    private static String getDisplayedItemId(Display.ItemDisplay entity) {
         try {
-            net.minecraft.item.ItemStack stack = entity.getItemStack();
+            net.minecraft.world.item.ItemStack stack = entity.getItemStack();
             if (stack == null || stack.isEmpty()) return Localization.tr("empty");
-            return net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).toString();
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         } catch (Throwable t) {
             return Localization.tr("unknown");
         }
     }
 
-    private static void putItemIdentity(Map<String, Object> meta, DisplayEntity.ItemDisplayEntity entity) {
+    private static void putItemIdentity(Map<String, Object> meta, Display.ItemDisplay entity) {
         try {
-            net.minecraft.item.ItemStack stack = entity.getItemStack();
+            net.minecraft.world.item.ItemStack stack = entity.getItemStack();
             if (stack == null || stack.isEmpty()) {
                 meta.put("displayed_item", "<empty>");
                 return;
             }
-            meta.put("displayed_item", net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).toString());
+            meta.put("displayed_item", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 
             // 1.21+ resource pack model key (assets/<ns>/items/<id>.json) - best match for RP geometry
             try {
-                net.minecraft.util.Identifier model = stack.get(net.minecraft.component.DataComponentTypes.ITEM_MODEL);
+                net.minecraft.resources.Identifier model = stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL);
                 if (model != null) {
                     meta.put("item_model", model.toString());
                 }
@@ -548,8 +543,8 @@ public final class RecordingManager {
 
             // Legacy/custom model data (if present)
             try {
-                net.minecraft.component.type.CustomModelDataComponent cmd =
-                        stack.get(net.minecraft.component.DataComponentTypes.CUSTOM_MODEL_DATA);
+                net.minecraft.world.item.component.CustomModelData cmd =
+                        stack.get(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA);
                 if (cmd != null) {
                     meta.put("custom_model_data", String.valueOf(cmd));
                 }
@@ -560,38 +555,34 @@ public final class RecordingManager {
         }
     }
 
-    private static String getItemModelId(DisplayEntity.ItemDisplayEntity entity) {
+    private static String getItemModelId(Display.ItemDisplay entity) {
         try {
-            net.minecraft.item.ItemStack stack = entity.getItemStack();
+            net.minecraft.world.item.ItemStack stack = entity.getItemStack();
             if (stack == null || stack.isEmpty()) return null;
-            net.minecraft.util.Identifier model = stack.get(net.minecraft.component.DataComponentTypes.ITEM_MODEL);
+            net.minecraft.resources.Identifier model = stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL);
             return model != null ? model.toString() : null;
         } catch (Throwable t) {
             return null;
         }
     }
 
-    private static DisplayEntity.ItemDisplayEntity findTrackedDisplay(ClientWorld world, UUID uuid) {
-        for (net.minecraft.entity.Entity e : world.getEntities()) {
-            if (e instanceof DisplayEntity.ItemDisplayEntity ide && ide.getUuid().equals(uuid)) {
-                return ide;
-            }
-        }
-        return null;
+    private static Display.ItemDisplay findTrackedDisplay(ClientLevel world, UUID uuid) {
+        net.minecraft.world.entity.Entity e = world.getEntity(uuid);
+        return e instanceof Display.ItemDisplay ide ? ide : null;
     }
 
-    private static DisplayEntity.ItemDisplayEntity findNearestItemDisplay(MinecraftClient client, double radius) {
-        List<DisplayEntity.ItemDisplayEntity> list = findItemDisplays(client, radius);
+    private static Display.ItemDisplay findNearestItemDisplay(Minecraft client, double radius) {
+        List<Display.ItemDisplay> list = findItemDisplays(client, radius);
         if (list.isEmpty()) return null;
         return list.get(0);
     }
 
-    private static List<DisplayEntity.ItemDisplayEntity> findItemDisplays(MinecraftClient client, double radius) {
-        if (client.player == null || client.world == null) return List.of();
-        Box box = client.player.getBoundingBox().expand(radius);
-        List<DisplayEntity.ItemDisplayEntity> list = new ArrayList<>(
-                client.world.getEntitiesByClass(DisplayEntity.ItemDisplayEntity.class, box, e -> true));
-        list.sort(Comparator.comparingDouble(e -> e.squaredDistanceTo(client.player)));
+    private static List<Display.ItemDisplay> findItemDisplays(Minecraft client, double radius) {
+        if (client.player == null || client.level == null) return List.of();
+        AABB box = client.player.getBoundingBox().inflate(radius);
+        List<Display.ItemDisplay> list = new ArrayList<>(
+                client.level.getEntities(EntityTypeTest.forClass(Display.ItemDisplay.class), box, e -> true));
+        list.sort(Comparator.comparingDouble(e -> e.distanceToSqr(client.player)));
         return list;
     }
 
@@ -632,41 +623,41 @@ public final class RecordingManager {
         totalSamplesWritten = 0;
     }
 
-    private static CameraSnapshot cameraSnapshot(MinecraftClient client) {
+    private static CameraSnapshot cameraSnapshot(Minecraft client) {
         try {
-            Camera cam = client.gameRenderer.getCamera();
+            Camera cam = client.gameRenderer.mainCamera;
             if (cam != null) {
-                return new CameraSnapshot(cam.getCameraPos(), cam.getYaw(), cam.getPitch());
+                return new CameraSnapshot(cam.position(), cam.yRot(), cam.xRot());
             }
         } catch (Throwable ignored) {
             // Fall back to player eye position below.
         }
         if (client.player != null) {
-            return new CameraSnapshot(client.player.getEyePos(), client.player.getYaw(), client.player.getPitch());
+            return new CameraSnapshot(client.player.getEyePosition(), client.player.getYRot(), client.player.getXRot());
         }
         return new CameraSnapshot(null, Float.NaN, Float.NaN);
     }
 
-    public static CameraSnapshot getCameraSnapshot(MinecraftClient client) {
+    public static CameraSnapshot getCameraSnapshot(Minecraft client) {
         return cameraSnapshot(client);
     }
 
-    private static CameraSnapshot cameraSampleSnapshot(MinecraftClient client) {
+    private static CameraSnapshot cameraSampleSnapshot(Minecraft client) {
         if (!ModConfig.get().includeCamera) {
             return new CameraSnapshot(null, Float.NaN, Float.NaN);
         }
         return cameraSnapshot(client);
     }
 
-    private static void sendFeedback(MinecraftClient client, String message) {
+    private static void sendFeedback(Minecraft client, String message) {
         if (client.player != null) {
-            client.player.sendMessage(Text.literal(message), false);
+            client.player.sendSystemMessage(Component.literal(message));
         } else {
             LOGGER.info(message);
         }
     }
 
-    public record CameraSnapshot(Vec3d pos, float yaw, float pitch) {
+    public record CameraSnapshot(Vec3 pos, float yaw, float pitch) {
         public boolean hasPos() {
             return pos != null;
         }
