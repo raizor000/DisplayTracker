@@ -7,7 +7,11 @@
   "authors": [
     "raizor"
   ],
-  "contact": {},
+  "contact": {
+    "homepage": "https://github.com/raizor000/DisplayTracker",
+    "sources": "https://github.com/raizor000/DisplayTracker",
+    "issues": "https://github.com/raizor000/DisplayTracker/issues"
+  },
   "license": "MIT",
   "icon": "assets/displaytracker/icon.png",
   "accessWidener": "displaytracker.accesswidener",
