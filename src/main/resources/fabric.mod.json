@@ -8,7 +8,7 @@
     "raizor"
   ],
   "contact": {},
-  "license": "All-Rights-Reserved",
+  "license": "MIT",
   "icon": "assets/displaytracker/icon.png",
   "accessWidener": "displaytracker.accesswidener",
   "environment": "client",

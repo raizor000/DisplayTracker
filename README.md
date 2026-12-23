@@ -172,3 +172,7 @@ Output jar: `build/libs/displaytracker-<version>.jar`
 - `client/i18n/Localization.java` — English/Russian mod messages
 - `client/gui/DisplayTrackerConfigScreen.java` — in-game config screen
 - `client/integration/DisplayTrackerModMenuIntegration.java` — Mod Menu entrypoint
+
+## License
+
+MIT License. See [LICENSE](LICENSE).

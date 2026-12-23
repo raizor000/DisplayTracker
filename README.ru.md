@@ -145,3 +145,7 @@ Mod Menu не обязателен — без него мод работает �
 - `client/i18n/Localization.java` — сообщения мода (English/Русский)
 - `client/gui/DisplayTrackerConfigScreen.java` — экран настроек
 - `client/integration/DisplayTrackerModMenuIntegration.java` — интеграция с Mod Menu
+
+## Лицензия
+
+MIT License. См. [LICENSE](LICENSE).
