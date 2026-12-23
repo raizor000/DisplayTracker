@@ -1,53 +1,53 @@
-# CherryAnimRecorder (Display Recorder)
+# Display Tracker
 
-Клиентский Fabric-мод для записи анимации `Item Display` (Display Entity) в Minecraft и экспорта в JSON для последующей конвертации в GLB.
+Клиентский Fabric-мод для записи анимации `Item Display` (Display Entity) в Minecraft и экспорта в JSON. Мод не привязан к конкретному серверу, ресурспаку или набору оружия: он записывает стандартные transform-данные любых `item_display` в загруженном мире.
 
-Проект уже настроен под:
 - Minecraft: **1.21.11**
 - Loader: **Fabric**
 - Язык: **Java 21**
 - Mapping: **Yarn**
 - Сборка: **Gradle (Loom)**
+- Mod ID: `displaytracker`
 
-## Что делает мод
+## Возможности
 
-- Регистрирует клиентские команды `/displayrec ...`
-- Находит ближайший `Item Display` (или выбранные по UUID/в радиусе)
-- Каждый клиентский тик (20 TPS) снимает transform сущности:
+- Клиентские команды `/displayrec ...`
+- Выбор ближайшего `item_display`, всех `item_display` в радиусе или конкретного по UUID
+- Запись каждый клиентский тик (20 TPS):
   - `translation` (x, y, z)
-  - `left_rotation` (кватернион x, y, z, w)
+  - `left_rotation` (x, y, z, w)
   - `scale` (x, y, z)
-  - `right_rotation` (кватернион x, y, z, w)
-- Дополнительно пишет `entity_pos`, `entity_yaw`, `entity_pitch` (полезно для конвертации)
-- Дедуплицирует кадры (если transform не изменился), можно выключить
-- Экспортирует JSON в `<game>/display-recordings/<name>-<timestamp>.json`
-- Записывает позицию камеры игрока (`camera_pos`, `camera_yaw`, `camera_pitch`) и позицию камеры относительно каждого дисплея (`camera_rel` = camera - entity_pos) в каждом sample
+  - `right_rotation` (x, y, z, w)
+- Дополнительные поля: `entity_pos`, `entity_yaw`, `entity_pitch`, а также метаданные модели/предмета
+- Запись позиции камеры игрока (`camera_pos`, `camera_yaw`, `camera_pitch`) и позиции камеры относительно каждого дисплея (`camera_rel` = camera - entity_pos) в каждом sample
+- Опциональная дедупликация неизменившихся кадров
+- Экспорт в `<game>/display-recordings/<name>-<yyyyMMdd-HHmmss>.json`
+- Безопасная работа с пропавшими сущностями: если сущность выгрузилась, запись продолжается, а факт пропажи отмечается в метаданных
 
-## Команды (client-side)
+## Команды
 
-- `/displayrec start [name] [radius]` — начать запись (по умолчанию ближайший `item_display` в радиусе 6 блоков)
+- `/displayrec start [name] [radius]` — начать запись (по умолчанию ближайший `item_display`, радиус 6 блоков)
 - `/displayrec stop` — остановить запись и сохранить JSON
-- `/displayrec status` — статус записи (идёт/нет, длительность, тики, сущности, samples)
-- `/displayrec track nearest [radius]` — добавить/выбрать ближайший `item_display`
+- `/displayrec status` — показать текущий статус, длительность, тики, сущности и сэмплы
+- `/displayrec list [radius]` — показать `item_display` рядом с игроком
+- `/displayrec track nearest [radius]` — добавить ближайший `item_display`
 - `/displayrec track all [radius]` — добавить все `item_display` в радиусе
-- `/displayrec track uuid <uuid>` — добавить конкретный `item_display` по UUID
-- `/displayrec dedupe on|off` — включить/выключить дедупликацию неизменившихся кадров
-- `/displayrec cam nearest [radius]` - показать позицию камеры игрока относительно ближайшего Item Display
-- `/displayrec cam all [radius]` - показать позицию камеры относительно всех item_display в радиусе
-- `/displayrec cam uuid <uuid>` - показать позицию камеры относительно конкретного Item Display
-- `/displayrec cam tracked` - показать позицию камеры относительно всех отслеживаемых дисплеев
+- `/displayrec track uuid <uuid>` — добавить `item_display` по UUID
+- `/displayrec dedupe on|off` — включить/выключить дедупликацию
+- `/displayrec cam nearest [radius]` — показать позицию камеры игрока относительно ближайшего Item Display
+- `/displayrec cam all [radius]` — показать позицию камеры относительно всех `item_display` в радиусе
+- `/displayrec cam uuid <uuid>` — показать позицию камеры относительно конкретного Item Display
+- `/displayrec cam tracked` — показать позицию камеры относительно всех отслеживаемых дисплеев
 
-> Примечание: команды клиентские (Fabric Client Command API). Серверная установка не требуется.
+Мод работает только на клиенте; установка на сервер не требуется.
 
 ## Формат экспорта
 
 Файл: `display-recordings/<name>-<yyyyMMdd-HHmmss>.json`
 
-Пример:
-
 ```json
 {
-  "format": "cm2-display-rec-v1",
+  "format": "display-rec-v1",
   "mc_version": "1.21.11",
   "loader": "fabric",
   "recording_name": "sword_swing",
@@ -62,7 +62,9 @@
       "metadata": {
         "billboard": "FIXED",
         "interpolation_duration": 0,
-        "teleport_duration": 0
+        "teleport_duration": 0,
+        "displayed_item": "minecraft:diamond_sword",
+        "item_model": "minecraft:diamond_sword"
       },
       "initial": {
         "tick": 0,
@@ -96,51 +98,46 @@
 ## Сборка
 
 Требования:
-- JDK 21+ (в проекте target = 21)
-- Доступ к Maven репозиториям Fabric/Gradle (для зависимостей)
-
-Сборка:
+- JDK 21+
+- Fabric Loom / Gradle 8+
 
 ```bash
-gradle build
+./gradlew build
 ```
 
-Если в системе нет Gradle, можно использовать локально установленный Gradle или добавить Gradle Wrapper (`gradle wrapper`) и запускать `./gradlew build`.
-
-Готовый jar появится в:
-- `build/libs/`
+Готовый jar: `build/libs/displaytracker-<version>.jar`
 
 ## Установка
 
 1. Установите Fabric Loader для Minecraft 1.21.11.
-2. Установите Fabric API (подходящей версии).
-3. Скопируйте jar мода в папку `mods`.
+2. Установите Fabric API.
+3. Скопируйте `displaytracker-<version>.jar` в папку `mods`.
 4. Запустите клиент.
 
-## Как протестировать в игре
+## Проверка в игре
 
-1. Зайдите в мир (singleplayer достаточно).
-2. Создайте/найдите `item_display` (например, через `/summon minecraft:item_display ~ ~ ~ {item:{id:"minecraft:diamond_sword",Count:1}}`).
-3. Запустите запись:
-   - `/displayrec start sword_test 8`
-4. Анимируйте display (командами / datapack / другим модом), подождите несколько секунд.
-5. Остановите:
-   - `/displayrec stop`
-6. Проверьте JSON в папке `display-recordings` внутри директории игры.
+1. Зайдите в мир и создайте `item_display`, например:
+   `/summon minecraft:item_display ~ ~1 ~ {item:{id:"minecraft:diamond_sword",count:1}}`
+2. Начните запись: `/displayrec start test 8`
+3. Проиграйте анимацию.
+4. Остановите запись: `/displayrec stop`
+5. JSON появится в `display-recordings/` внутри директории игры.
 
-## Заметки по конвертации в GLB (Minecraft -> glTF)
+## Заметки для конвертации в glTF/GLB
 
-- В Minecraft оси: **+X восток, +Y вверх, +Z юг**. В glTF: **+X вправо, +Y вверх, +Z к зрителю/вперёд (в зависимости от конвенции экспортера)**. Обычно нужна конверсия осей (часто инвертируется Z и/или меняется знак вращения).
-- Единицы масштаба: 1 блок Minecraft = 1 метр в glTF (обычно удобно принять 1:1).
-- Время: запись идёт с частотой **20 тиков/сек**. Для кадров используйте `tick / 20.0` секунд или `time_ms / 1000.0`.
-- Порядок кватерниона в экспорте: `[x, y, z, w]`.
-- `translation/left_rotation/scale/right_rotation` — это нативный transform Display-сущности. Для финальной анимации модели может понадобиться учитывать также `entity_pos` (позиция сущности в мире) как отдельный канал.
-- Если дедупликация включена, в JSON будут только ключевые изменения (и начальный кадр). Для glTF это нормально (keyframes), но при необходимости можно отключить дедупликацию: `/displayrec dedupe off`.
+- Minecraft: +X восток, +Y вверх, +Z юг. Обычно требуется конвертация осей под glTF.
+- 1 блок Minecraft = 1 метр (удобно принять 1:1).
+- Частота записи — 20 тиков/сек; время в секундах: `tick / 20.0` или `time_ms / 1000.0`.
+- Кватернионы записаны в порядке `[x, y, z, w]`.
+- `translation / left_rotation / scale / right_rotation` — нативный transform Display-сущности.
+- `entity_pos / entity_yaw / entity_pitch` — мировая позиция и ориентация сущности.
+- При включённой дедупликации в `samples` попадают только изменившиеся кадры и начальный кадр.
 
 ## Структура кода
 
-- `client/command/DisplayRecCommands.java` — регистрация команд
+- `client/DisplayTrackerClient.java` — точка входа клиентского мода
+- `client/command/DisplayRecCommands.java` — регистрация команд `/displayrec`
 - `client/recording/RecordingManager.java` — состояние записи, сбор сэмплов, сохранение
 - `client/recording/TrackedEntity.java` — состояние отслеживаемой сущности
-- `client/model/*` — модель JSON-экспорта
-- `client/util/TransformUtil.java` — чтение transform/метаданных, утилиты
+- `client/model/EntityRecording.java`, `RecordingFile.java`, `TransformSample.java` — модель JSON-экспорта
+- `client/util/TransformUtil.java` — чтение transform-данных и утилиты

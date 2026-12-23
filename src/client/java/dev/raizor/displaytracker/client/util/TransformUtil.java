@@ -1,6 +1,6 @@
-package dev.raizor.cherryanimrecorder.client.util;
+package dev.raizor.displaytracker.client.util;
 
-import dev.raizor.cherryanimrecorder.client.model.TransformSample;
+import dev.raizor.displaytracker.client.model.TransformSample;
 import net.minecraft.entity.decoration.DisplayEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.storage.NbtWriteView;

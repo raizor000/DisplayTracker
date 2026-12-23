@@ -1,4 +1,4 @@
-package dev.raizor.cherryanimrecorder.client.model;
+package dev.raizor.displaytracker.client.model;
 
 /**
  * One sampled frame of a Display entity transform.

@@ -1,4 +1,4 @@
-package dev.raizor.cherryanimrecorder.client.model;
+package dev.raizor.displaytracker.client.model;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

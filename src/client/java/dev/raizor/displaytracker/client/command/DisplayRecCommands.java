@@ -1,9 +1,9 @@
-package dev.raizor.cherryanimrecorder.client.command;
+package dev.raizor.displaytracker.client.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import dev.raizor.cherryanimrecorder.client.recording.RecordingManager;
+import dev.raizor.displaytracker.client.recording.RecordingManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.text.Text;

@@ -1,10 +1,10 @@
-package dev.raizor.cherryanimrecorder.client.model;
+package dev.raizor.displaytracker.client.model;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class RecordingFile {
-    public String format = "cm2-display-rec-v1";
+    public String format = "display-rec-v1";
     public String mc_version;
     public String loader;
     public String recording_name;

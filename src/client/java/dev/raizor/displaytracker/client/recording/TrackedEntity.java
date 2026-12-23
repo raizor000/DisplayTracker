@@ -1,7 +1,7 @@
-package dev.raizor.cherryanimrecorder.client.recording;
+package dev.raizor.displaytracker.client.recording;
 
-import dev.raizor.cherryanimrecorder.client.model.EntityRecording;
-import dev.raizor.cherryanimrecorder.client.model.TransformSample;
+import dev.raizor.displaytracker.client.model.EntityRecording;
+import dev.raizor.displaytracker.client.model.TransformSample;
 
 import java.util.UUID;
 

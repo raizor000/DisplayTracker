@@ -1,11 +1,11 @@
-package dev.raizor.cherryanimrecorder.client.recording;
+package dev.raizor.displaytracker.client.recording;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import dev.raizor.cherryanimrecorder.client.model.EntityRecording;
-import dev.raizor.cherryanimrecorder.client.model.RecordingFile;
-import dev.raizor.cherryanimrecorder.client.model.TransformSample;
-import dev.raizor.cherryanimrecorder.client.util.TransformUtil;
+import dev.raizor.displaytracker.client.model.EntityRecording;
+import dev.raizor.displaytracker.client.model.RecordingFile;
+import dev.raizor.displaytracker.client.model.TransformSample;
+import dev.raizor.displaytracker.client.util.TransformUtil;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class RecordingManager {
-    public static final Logger LOGGER = LoggerFactory.getLogger("cherryanimrecorder");
+    public static final Logger LOGGER = LoggerFactory.getLogger("displaytracker");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private static boolean recording = false;
