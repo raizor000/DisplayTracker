@@ -29,6 +29,7 @@ public final class ModConfig {
     public double defaultRadius = DEFAULT_RADIUS;
     public boolean dedupeByDefault = true;
     public boolean includeCamera = true;
+    public boolean checkForUpdates = true;
 
     private ModConfig() {
     }

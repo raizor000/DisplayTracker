@@ -4,6 +4,7 @@ import dev.raizor.displaytracker.client.config.ModConfig;
 import dev.raizor.displaytracker.client.config.ModLanguage;
 import dev.raizor.displaytracker.client.i18n.Localization;
 import dev.raizor.displaytracker.client.recording.RecordingManager;
+import dev.raizor.displaytracker.client.update.VersionChecker;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -12,9 +13,8 @@ import net.minecraft.text.Text;
 
 public final class DisplayTrackerConfigScreen extends Screen {
     private static final int FIELD_WIDTH = 180;
-    private static final int ROW_HEIGHT = 32;
-    private static final int FIRST_ROW_Y = 46;
     private static final int BUTTON_WIDTH = 100;
+    private static final int COMPACT_HEIGHT_LIMIT = 300;
 
     private final Screen parent;
     private String draftDir;
@@ -22,19 +22,22 @@ public final class DisplayTrackerConfigScreen extends Screen {
     private ModLanguage draftLang;
     private boolean draftDedupe;
     private boolean draftCamera;
+    private boolean draftCheckUpdates;
     private String error = "";
 
     private TextFieldWidget dirField;
     private TextFieldWidget radiusField;
     private ButtonWidget dedupeButton;
     private ButtonWidget cameraButton;
+    private ButtonWidget checkUpdatesButton;
 
     public DisplayTrackerConfigScreen(Screen parent) {
-        this(parent, null, null, null, null, null);
+        this(parent, null, null, null, null, null, null);
     }
 
     private DisplayTrackerConfigScreen(Screen parent, String draftDir, String draftRadius,
-                                       ModLanguage draftLang, Boolean draftDedupe, Boolean draftCamera) {
+                                       ModLanguage draftLang, Boolean draftDedupe, Boolean draftCamera,
+                                       Boolean draftCheckUpdates) {
         super(Localization.text(draftLang != null ? draftLang : ModConfig.get().getLanguage(), "config.title"));
         ModConfig cfg = ModConfig.get();
         this.parent = parent;
@@ -43,6 +46,11 @@ public final class DisplayTrackerConfigScreen extends Screen {
         this.draftLang = draftLang != null ? draftLang : cfg.getLanguage();
         this.draftDedupe = draftDedupe != null ? draftDedupe : cfg.dedupeByDefault;
         this.draftCamera = draftCamera != null ? draftCamera : cfg.includeCamera;
+        this.draftCheckUpdates = draftCheckUpdates != null ? draftCheckUpdates : cfg.checkForUpdates;
+    }
+
+    private boolean compactLayout() {
+        return this.height < COMPACT_HEIGHT_LIMIT;
     }
 
     private int centerX() {
@@ -58,11 +66,18 @@ public final class DisplayTrackerConfigScreen extends Screen {
     }
 
     private int rowY(int index) {
-        return FIRST_ROW_Y + index * ROW_HEIGHT;
+        int first = compactLayout() ? 34 : 46;
+        if (index == 0) return first;
+        int step = compactLayout() ? 26 : 32;
+        return first + 32 + (index - 1) * step;
     }
 
     private int buttonY() {
-        return Math.max(this.height - 34, rowY(5) + 12);
+        return Math.max(this.height - 34, rowY(6) + 4);
+    }
+
+    private int errorY() {
+        return this.height - 10;
     }
 
     @Override
@@ -102,6 +117,13 @@ public final class DisplayTrackerConfigScreen extends Screen {
                 }).dimensions(fieldX(), rowY(4), FIELD_WIDTH, 20).build();
         this.addDrawableChild(this.cameraButton);
 
+        this.checkUpdatesButton = ButtonWidget.builder(toggleText("config.check_updates", draftCheckUpdates),
+                button -> {
+                    draftCheckUpdates = !draftCheckUpdates;
+                    button.setMessage(toggleText("config.check_updates", draftCheckUpdates));
+                }).dimensions(fieldX(), rowY(5), FIELD_WIDTH, 20).build();
+        this.addDrawableChild(this.checkUpdatesButton);
+
         int totalButtonsWidth = BUTTON_WIDTH * 3 + 16;
         int startX = centerX() - totalButtonsWidth / 2;
         this.addDrawableChild(ButtonWidget.builder(Localization.text(draftLang, "config.save"),
@@ -130,7 +152,7 @@ public final class DisplayTrackerConfigScreen extends Screen {
         applyFieldsToDraft();
         if (this.client != null) {
             this.client.setScreen(new DisplayTrackerConfigScreen(parent, draftDir, draftRadius,
-                    draftLang, draftDedupe, draftCamera));
+                    draftLang, draftDedupe, draftCamera, draftCheckUpdates));
         }
     }
 
@@ -140,9 +162,10 @@ public final class DisplayTrackerConfigScreen extends Screen {
         draftLang = ModLanguage.EN;
         draftDedupe = true;
         draftCamera = true;
+        draftCheckUpdates = true;
         if (this.client != null) {
             this.client.setScreen(new DisplayTrackerConfigScreen(parent, draftDir, draftRadius,
-                    draftLang, draftDedupe, draftCamera));
+                    draftLang, draftDedupe, draftCamera, draftCheckUpdates));
         }
     }
 
@@ -171,11 +194,13 @@ public final class DisplayTrackerConfigScreen extends Screen {
         cfg.defaultRadius = radius;
         cfg.dedupeByDefault = draftDedupe;
         cfg.includeCamera = draftCamera;
+        cfg.checkForUpdates = draftCheckUpdates;
         if (!ModConfig.save()) {
             error = Localization.tr(draftLang, "config.save_failed");
             return;
         }
         RecordingManager.setDedupe(cfg.dedupeByDefault);
+        VersionChecker.checkAsyncIfEnabled();
         close();
     }
 
@@ -199,9 +224,11 @@ public final class DisplayTrackerConfigScreen extends Screen {
                 Localization.text(draftLang, "config.dedupe"), labelX(), rowY(3) + 6, 0xE0E0E0);
         context.drawTextWithShadow(this.textRenderer,
                 Localization.text(draftLang, "config.include_camera"), labelX(), rowY(4) + 6, 0xE0E0E0);
+        context.drawTextWithShadow(this.textRenderer,
+                Localization.text(draftLang, "config.check_updates"), labelX(), rowY(5) + 6, 0xE0E0E0);
 
         if (!error.isEmpty()) {
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(error), centerX(), buttonY() - 14, 0xFF5555);
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(error), centerX(), errorY(), 0xFF5555);
         }
     }
 

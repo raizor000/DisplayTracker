@@ -26,6 +26,7 @@ A client-side Fabric mod for recording `Item Display` (Display Entity) animation
 - Optional deduplication of unchanged frames
 - JSON export to a configurable output folder (default: `<game>/display-recordings`)
 - Handles unloaded/missing entities safely: recording continues and metadata marks when the entity went missing
+- Update check against GitHub Releases with an in-game chat notice and a Mod Menu update badge
 
 ## Configuration
 
@@ -38,6 +39,7 @@ Open **Mod Menu → Display Tracker → Configure** if Mod Menu is installed. Se
 | Default radius | `6.0` | Default search radius for commands that do not specify one. Range: `0.5`–`256`. |
 | Skip unchanged frames | `ON` | Default deduplication state (`dedupe`). |
 | Record camera data | `ON` | Include camera fields in recorded samples. |
+| Check for updates | `ON` | Check GitHub Releases for a newer mod version on startup and in Mod Menu. |
 
 Mod Menu is optional — without it the mod still works using defaults and its config file is created automatically.
 
@@ -57,6 +59,10 @@ Mod Menu is optional — without it the mod still works using defaults and its c
 - `/displayrec dedupe on|off` — enable/disable deduplication at runtime
 
 The mod is client-side only; no server installation is required.
+
+## Update Check
+
+On startup (and through Mod Menu's update checker when Mod Menu is installed), the mod requests `https://github.com/raizor000/DisplayTracker/releases/latest` and compares the latest release tag with the installed version. If a newer release exists, a one-time chat message with the download link is shown after joining a world; Mod Menu also displays an update badge. No personal data is sent. You can disable the check in the mod settings (`checkForUpdates` in `config/displaytracker.json`).
 
 ## Export Format
 
@@ -171,7 +177,8 @@ Output jar: `build/libs/displaytracker-<version>.jar`
 - `client/config/*` — config file and language enum
 - `client/i18n/Localization.java` — English/Russian mod messages
 - `client/gui/DisplayTrackerConfigScreen.java` — in-game config screen
-- `client/integration/DisplayTrackerModMenuIntegration.java` — Mod Menu entrypoint
+- `client/integration/DisplayTrackerModMenuIntegration.java` — Mod Menu entrypoint and update checker
+- `client/update/VersionChecker.java` — GitHub release version check and notification
 
 ## License
 

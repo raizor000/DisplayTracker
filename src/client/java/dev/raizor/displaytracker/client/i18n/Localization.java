@@ -20,6 +20,7 @@ public final class Localization {
         put("config.default_radius", "Default radius (blocks)", "Радиус по умолчанию (блоки)");
         put("config.dedupe", "Skip unchanged frames", "Пропускать неизменившиеся кадры");
         put("config.include_camera", "Record camera data", "Записывать данные камеры");
+        put("config.check_updates", "Check for updates", "Проверять обновления");
         put("config.on", "ON", "ВКЛ");
         put("config.off", "OFF", "ВЫКЛ");
         put("config.save", "Save", "Сохранить");
@@ -125,6 +126,12 @@ public final class Localization {
         put("camera_report_failed",
                 "§c[DisplayRec] Failed to save camera report: %s",
                 "§c[DisplayRec] Не удалось сохранить отчёт по камере: %s");
+        put("update_available",
+                "Update available: %s",
+                "Доступно обновление: %s");
+        put("update_chat",
+                "§a[DisplayTracker] New version available: §f%s§a (current: %s). Download: §f%s",
+                "§a[DisplayTracker] Доступна новая версия: §f%s§a (текущая: %s). Скачать: §f%s");
         put("dedupe_on",
                 "§a[DisplayRec] Transform deduplication: ON",
                 "§a[DisplayRec] Дедупликация трансформов: ВКЛ");
